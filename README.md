@@ -52,7 +52,7 @@ flowchart LR
   end
   A & W & B -- HTTPS / WSS --> N[nginx]
   N --> S[Backend Node<br/>server/src/main.ts]
-  S -- tmux jc-&lt;chatId&gt; --> R[runner.mjs]
+  S -- "una sesión tmux por chat" --> R[runner.mjs]
   R -- stdio JSON --> C1[claude -p stream-json]
   R -- JSON-RPC --> C2[codex app-server]
   R -- ACP --> C3[opencode acp / OpenClaw]

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Jarvis</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#000;color:#ececec;font:16px/1.5 system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
+  p{color:#9a9a9f;margin:4px 0}
+  code{color:#ececec}
+</style>
+</head>
+<body>
+<div>
+  <h1 style="font-weight:600;font-size:22px">Jarvis</h1>
+  <p>APK de prueba: la web definitiva aún no está empaquetada.</p>
+  <p id="r">Comprobando el servidor…</p>
+</div>
+<script>
+  fetch('https://chats.example.com/api/health')
+    .then(function(r){document.getElementById('r').textContent='Servidor: HTTP '+r.status;})
+    .catch(function(e){document.getElementById('r').textContent='Servidor no accesible: '+e.message;});
+</script>
+</body>
+</html>

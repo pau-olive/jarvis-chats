@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono del splash (Android 12+: lienzo 240dp, solo se ve un círculo de 160dp). La marca ocupa ~96dp para que NUNCA se corte -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp" android:height="240dp"
+    android:viewportWidth="240" android:viewportHeight="240">
+    <group android:translateX="72" android:translateY="72" android:scaleX="3.0" android:scaleY="3.0">
+        <group android:rotation="-62" android:pivotX="16" android:pivotY="16">
+            <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.4" android:fillColor="#00000000"
+                android:pathData="M16,3.5A12.5,12.5 0 1,1 16,28.5A12.5,12.5 0 1,1 16,3.5" />
+        </group>
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.7" android:strokeLineCap="round" android:fillColor="#00000000"
+            android:pathData="M17.8,9.5V18.1A3.9,3.9 0 0,1 10.7,20.3" />
+    </group>
+</vector>

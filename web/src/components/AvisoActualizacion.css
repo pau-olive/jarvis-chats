@@ -1,0 +1,22 @@
+/* Aviso de versión nueva (AvisoActualizacion.tsx): píldora discreta abajo, por encima del composer y del botón «Nuevo chat». */
+.aviso-act {
+  position: fixed; left: 50%; bottom: calc(var(--sab) + 142px); transform: translateX(-50%); z-index: 45;
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 5px 5px 13px; max-width: calc(100vw - 32px);
+  border-radius: 999px; background: var(--bg-elev); color: var(--text); border: 1px solid var(--line);
+  box-shadow: var(--shadow); font-size: 13px; font-weight: 550; white-space: nowrap;
+  animation: aviso-act-entrar 0.35s var(--ease);
+}
+.aviso-act-punto { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+.aviso-act-texto { overflow: hidden; text-overflow: ellipsis; }
+.aviso-act-boton {
+  padding: 5px 11px; border-radius: 999px; background: var(--accent); color: var(--accent-ink);
+  font-size: 12.5px; font-weight: 650; flex: none;
+}
+.aviso-act-boton:active { filter: brightness(0.92); }
+.aviso-act-cerrar {
+  display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--muted); flex: none;
+}
+.aviso-act-cerrar:hover { background: var(--hover); }
+@media (min-width: 900px) { .aviso-act { bottom: calc(var(--sab) + 24px); left: auto; right: 24px; transform: none; animation-name: aviso-act-entrar-d; } }
+@keyframes aviso-act-entrar { from { opacity: 0; transform: translate(-50%, 8px); } }
+@keyframes aviso-act-entrar-d { from { opacity: 0; transform: translateY(8px); } }

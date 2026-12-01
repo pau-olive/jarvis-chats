@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Jarvis Control</string>
+    <string name="title_activity_main">Jarvis Control</string>
+    <string name="accesibilidad_desc">Deja que tus IAs de Jarvis vean la pantalla y usen el móvil por ti (tocar, escribir, abrir apps). Solo habla con tu servidor de casa. Puedes pausarlo desde la notificación de Jarvis Control.</string>
+    <string name="accesibilidad_nombre">Jarvis · control del móvil</string>
+</resources>

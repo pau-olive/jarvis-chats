@@ -1,0 +1,76 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace = "com.pauolive.jarvischats"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.pauolive.jarvischats"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // deploy/build-apk.sh pasa -PjcVersionCode / -PjcVersionName (fecha) para que cada APK actualice a la anterior
+        versionCode((project.findProperty('jcVersionCode') ?: '1') as Integer)
+        versionName((project.findProperty('jcVersionName') ?: '1.0') as String)
+        // Solo arm64 (moviles actuales); Capacitor no trae nativo, pero por si algun plugin lo anade
+        ndk { abiFilters 'arm64-v8a' }
+        // URL del backend: -PjcServidor=https://chats.tudominio.com (deploy/build-apk.sh la toma de JC_PUBLIC_URL)
+        buildConfigField "String", "JC_SERVIDOR", "\"${project.findProperty('jcServidor') ?: 'https://chats.example.com'}\""
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // Dos apps del mismo código:
+    //  · principal → «Jarvis» (com.pauolive.jarvischats): chats, avisos y actualizaciones, SIN permisos delicados
+    //  · control   → «Jarvis Control» (com.pauolive.jarvischats.control): que las IAs usen el móvil (accesibilidad, SMS…)
+    // Separadas para que Google Play Protect, si desconfía del control, no bloquee ni quite la de chats.
+    buildFeatures { buildConfig true }
+    flavorDimensions "app"
+    productFlavors {
+        principal { dimension "app" }
+        control { dimension "app"; applicationIdSuffix ".control" }
+    }
+    buildTypes {
+        release {
+            // R8 + recorte de recursos (Capacitor y sus plugins traen sus reglas consumer)
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // La firma se hace fuera de Gradle con apksigner (deploy/build-apk.sh); el keystore no entra en el repo
+        }
+    }
+    packaging {
+        resources { excludes += ['META-INF/*.version', 'META-INF/*.kotlin_module', 'kotlin/**', 'DebugProbesKt.bin'] }
+    }
+    // la APK se instala a mano (no Play): los avisos de lint de permisos «delicados» no deben parar la build
+    lint { checkReleaseBuilds false; abortOnError false }
+    dependenciesInfo { includeInApk = false; includeInBundle = false }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    // WebSocket permanente del móvil con el servidor (MovilService)
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

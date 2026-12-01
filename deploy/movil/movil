@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""movil: usar el móvil Android de Pau desde la terminal del servidor (para las IAs de Jarvis Chats).
+
+Habla con el backend de Jarvis Chats (POST /api/movil/cmd), que lo reenvía a la app Jarvis del teléfono.
+Ejecuta `movil ayuda` para la lista completa.
+"""
+import json, os, sys, urllib.request, urllib.error, pathlib
+
+AYUDA = """\
+movil — el móvil Android de Pau como un dispositivo más
+
+VER Y USAR LA PANTALLA (como lo haría una persona)
+  movil pantalla                  qué hay en pantalla: app, textos y botones numerados [#n] con coordenadas
+  movil captura                   foto de la pantalla -> ruta .jpg (ábrela con tu herramienta de leer imágenes)
+  movil tocar X Y | "texto" | #n  toca coordenadas, el elemento con ese texto, o el elemento n de `pantalla`
+  movil mantener X Y | "texto" | #n   pulsación larga
+  movil deslizar X1 Y1 X2 Y2 [ms]
+  movil desplazar abajo|arriba|izquierda|derecha
+  movil escribir "texto" [--enviar] [--añadir]   escribe en el campo activo (--enviar pulsa intro)
+  movil tecla atras|inicio|recientes|notificaciones|ajustes_rapidos|bloquear|intro|captura
+  movil despertar                 enciende la pantalla
+  (las coordenadas son las de `captura` y `pantalla`, que usan la misma escala)
+
+APPS Y WEB
+  movil apps [filtro]             apps instaladas
+  movil abrir <nombre o paquete>  abre una app (p. ej. movil abrir whatsapp)
+  movil url <https://…>           abre un enlace
+
+NOTIFICACIONES Y MENSAJES
+  movil notis                     notificaciones activas (con su clave y acciones)
+  movil notis historial [n]       las últimas recibidas aunque ya se hayan quitado
+  movil responder <clave> "texto" responde desde la notificación (WhatsApp, Telegram, Gmail…)
+  movil noti_abrir <clave> | movil noti_quitar <clave> | movil noti_accion <clave> "Acción"
+  movil sms [filtro] [n]          SMS recibidos y enviados
+  movil sms_enviar <número> "texto"
+  movil llamadas [n] | movil llamar <número> | movil colgar
+  movil contactos <filtro>
+
+AGENDA, UBICACIÓN Y ESTADO
+  movil calendario [días]         eventos de los próximos días (7 por defecto)
+  movil evento "título" <inicio> <fin> ["lugar"]    fechas ISO, p. ej. 2026-11-13T10:00
+  movil alarma HH:MM ["nombre"] | movil temporizador <segundos> ["nombre"]
+  movil ubicacion                 dónde está el móvil (lat, lon, precisión, enlace a mapa)
+  movil info                      resumen: batería, red, almacenamiento, pantalla, sonido, permisos
+  movil bateria                   nivel, cargando, temperatura, salud, ciclos, minutos hasta llena
+
+AJUSTES DEL MÓVIL
+  movil brillo [0-100]            sin número dice el actual
+  movil no_molestar [on|silencio|alarmas|off]   sin modo dice el actual
+  movil musica pausa|play|siguiente|anterior
+  movil wifi | movil bluetooth    estado (encender/apagar: `movil ajustes wifi` y tocar en pantalla)
+  movil sensores                  luz, proximidad, orientación, pasos…
+  movil ajustes [wifi|bluetooth|bateria|pantalla|sonido|datos|ubicacion|apps|almacenamiento]
+
+ARCHIVOS
+  movil archivos [carpeta]        lista (por defecto la memoria interna /sdcard)
+  movil fotos [n]                 últimas fotos/capturas del móvil
+  movil traer <ruta del móvil>    copia un archivo del móvil al servidor -> ruta local (sin límite)
+  movil enviar <ruta local> [carpeta del móvil]   lo deja en el móvil (por defecto Descargas/Jarvis)
+
+OTROS
+  movil aviso "texto"             notificación en el móvil de Pau
+  movil hablar "texto"            lo dice en voz alta
+  movil vibrar | movil linterna on|off | movil volumen <0-100> [musica|timbre|alarma|llamada]
+  movil portapapeles "texto"      copia texto al portapapeles del móvil
+  movil shell "comando"           shell de Android (sin root, con los permisos de la app)
+  movil estado                    si el móvil está conectado
+  movil registro [n]              lo último que se ha hecho en el móvil
+  movil raw <cmd> '<json>'        comando nativo con argumentos JSON
+"""
+
+
+def conf():
+    tok = os.environ.get('JC_TOKEN')
+    if not tok:
+        p = pathlib.Path.home() / '.config/jarvis-chats/token'
+        if p.exists():
+            tok = p.read_text().strip()
+    port = os.environ.get('JC_PORT', '')
+    host = os.environ.get('JC_HOST', '')
+    if not port:
+        envf = pathlib.Path.home() / '.config/jarvis-chats/env'
+        if envf.exists():
+            for ln in envf.read_text().splitlines():
+                if ln.startswith('JC_PORT=') and not port:
+                    port = ln.split('=', 1)[1].strip().strip('"\'')
+                if ln.startswith('JC_HOST=') and not host:
+                    host = ln.split('=', 1)[1].strip().strip('"\'')
+                if not tok and ln.startswith('JC_TOKENS='):
+                    tok = ln.split('=', 1)[1].strip().strip('"\'').split(',')[0].split()[0]
+    if host in ('', '0.0.0.0', '::'):
+        host = '127.0.0.1'
+    return tok, f"http://{host}:{port or 3330}"
+
+
+def llamar(metodo, ruta, cuerpo=None, timeout=90):
+    tok, base = conf()
+    datos = json.dumps(cuerpo).encode() if cuerpo is not None else None
+    r = urllib.request.Request(base + ruta, data=datos, method=metodo,
+                               headers={'Authorization': 'Bearer ' + (tok or ''), 'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(r, timeout=timeout) as x:
+            return json.loads(x.read() or b'{}')
+    except urllib.error.HTTPError as e:
+        try:
+            return {'ok': False, 'error': json.loads(e.read()).get('error', str(e))}
+        except Exception:
+            return {'ok': False, 'error': str(e)}
+    except Exception as e:
+        return {'ok': False, 'error': f'No se pudo hablar con Jarvis Chats: {e}'}
+
+
+def cmd(nombre, args=None, timeout=60):
+    return llamar('POST', '/api/movil/cmd', {'cmd': nombre, 'args': args or {}, 'timeout': timeout * 1000,
+                                             'chat': os.environ.get('JC_CHAT_ID')}, timeout=timeout + 30)
+
+
+def objetivo(a):
+    """X Y | #n | "texto"  ->  args de tocar/mantener"""
+    if len(a) >= 2 and all(x.lstrip('-').replace('.', '', 1).isdigit() for x in a[:2]):
+        return {'x': float(a[0]), 'y': float(a[1])}
+    if a and a[0].startswith('#') and a[0][1:].isdigit():
+        return {'indice': int(a[0][1:])}
+    if a:
+        return {'texto': ' '.join(a)}
+    sys.exit('Falta a qué tocar: X Y, #n o "texto"')
+
+
+def num(a, i, defecto):
+    try:
+        return int(a[i])
+    except Exception:
+        return defecto
+
+
+def main():
+    a = sys.argv[1:]
+    if not a or a[0] in ('ayuda', 'help', '-h', '--help'):
+        print(AYUDA); return
+    c, r = a[0].lower(), a[1:]
+    t = 60
+    if c == 'estado':
+        out(llamar('GET', '/api/movil/estado')); return
+    if c == 'registro':
+        from collections import deque
+        p = pathlib.Path.home() / '.jarvis-chats/movil/registro.jsonl'
+        if not p.exists():
+            print('(sin registro todavía)'); return
+        for ln in deque(p.open(encoding='utf-8'), maxlen=num(r, 0, 30)):
+            print(ln.rstrip())
+        return
+    if c == 'raw':
+        res = cmd(r[0], json.loads(r[1]) if len(r) > 1 else {}, num(r, 2, 60))
+    elif c == 'pantalla':
+        res = cmd('pantalla', {'todo': '--todo' in r})
+    elif c == 'captura':
+        res = cmd('captura')
+    elif c in ('tocar', 'mantener'):
+        res = cmd(c, objetivo(r))
+    elif c == 'deslizar':
+        if len(r) < 4: sys.exit('movil deslizar X1 Y1 X2 Y2 [ms]')
+        res = cmd('deslizar', {'x1': float(r[0]), 'y1': float(r[1]), 'x2': float(r[2]), 'y2': float(r[3]), 'ms': num(r, 4, 350)})
+    elif c == 'desplazar':
+        res = cmd('desplazar', {'direccion': (r or ['abajo'])[0]})
+    elif c == 'escribir':
+        texto = ' '.join(x for x in r if x not in ('--enviar', '--añadir', '--anadir'))
+        res = cmd('escribir', {'texto': texto, 'enviar': '--enviar' in r, 'anadir': '--añadir' in r or '--anadir' in r})
+    elif c == 'tecla':
+        res = cmd('tecla', {'tecla': (r or ['atras'])[0]})
+    elif c == 'apps':
+        res = cmd('apps', {'filtro': ' '.join(r)})
+    elif c == 'abrir':
+        res = cmd('abrir', {'app': ' '.join(r)})
+    elif c == 'url':
+        res = cmd('url', {'url': r[0] if r else ''})
+    elif c == 'notis':
+        res = cmd('notis', {'historial': bool(r and r[0] == 'historial'), 'n': num(r, 1, 50)})
+    elif c == 'responder':
+        if len(r) < 2: sys.exit('movil responder <clave> "texto"')
+        res = cmd('noti_responder', {'clave': r[0], 'texto': ' '.join(r[1:])})
+    elif c in ('noti_abrir', 'noti_quitar'):
+        res = cmd(c, {'clave': r[0] if r else ''})
+    elif c == 'noti_accion':
+        res = cmd('noti_accion', {'clave': r[0], 'accion': ' '.join(r[1:])})
+    elif c == 'sms':
+        filtro = r[0] if r and not r[0].isdigit() else ''
+        n = num(r, 1, 30) if filtro else num(r, 0, 30)
+        res = cmd('sms', {'filtro': filtro, 'n': n})
+    elif c == 'sms_enviar':
+        if len(r) < 2: sys.exit('movil sms_enviar <número> "texto"')
+        res = cmd('sms_enviar', {'numero': r[0], 'texto': ' '.join(r[1:])})
+    elif c == 'llamadas':
+        res = cmd('llamadas', {'n': num(r, 0, 30)})
+    elif c == 'llamar':
+        res = cmd('llamar', {'numero': r[0] if r else ''})
+    elif c == 'colgar':
+        res = cmd('colgar')
+    elif c == 'contactos':
+        res = cmd('contactos', {'filtro': ' '.join(r)})
+    elif c == 'calendario':
+        res = cmd('calendario', {'dias': num(r, 0, 7)})
+    elif c == 'evento':
+        if len(r) < 3: sys.exit('movil evento "título" <inicio ISO> <fin ISO> ["lugar"]')
+        res = cmd('evento', {'titulo': r[0], 'inicio': r[1], 'fin': r[2], 'lugar': r[3] if len(r) > 3 else ''})
+    elif c == 'alarma':
+        if not r or ':' not in r[0]: sys.exit('movil alarma HH:MM ["nombre"]')
+        h, m = r[0].split(':')
+        res = cmd('alarma', {'hora': int(h), 'minuto': int(m), 'nombre': ' '.join(r[1:])})
+    elif c == 'temporizador':
+        res = cmd('temporizador', {'segundos': num(r, 0, 60), 'nombre': ' '.join(r[1:])})
+    elif c in ('ubicacion', 'ubicación'):
+        res = cmd('ubicacion', timeout=45)
+    elif c == 'info':
+        res = cmd('info')
+    elif c in ('bateria', 'batería'):
+        res = cmd('bateria')
+    elif c == 'brillo':
+        res = cmd('brillo', {'nivel': num(r, 0, -1)})
+    elif c == 'no_molestar':
+        res = cmd('no_molestar', {'modo': r[0] if r else ''})
+    elif c in ('musica', 'música'):
+        res = cmd('musica', {'accion': (r or ['pausa'])[0]})
+    elif c in ('wifi', 'bluetooth', 'sensores'):
+        res = cmd(c)
+    elif c == 'ajustes':
+        res = cmd('ajustes', {'pantalla': r[0] if r else ''})
+    elif c == 'archivos':
+        res = cmd('archivos', {'ruta': r[0] if r else ''})
+    elif c == 'fotos':
+        res = cmd('fotos', {'n': num(r, 0, 20)})
+    elif c == 'traer':
+        if not r: sys.exit('movil traer <ruta del móvil>')
+        res = cmd('traer', {'ruta': ' '.join(r)}, timeout=6 * 3600)
+    elif c == 'enviar':
+        if not r: sys.exit('movil enviar <ruta local> [carpeta del móvil]')
+        res = cmd('poner', {'ruta_local': os.path.abspath(r[0]), 'carpeta': r[1] if len(r) > 1 else ''}, timeout=6 * 3600)
+    elif c == 'aviso':
+        res = cmd('aviso', {'texto': ' '.join(r)})
+    elif c == 'hablar':
+        res = cmd('hablar', {'texto': ' '.join(r)})
+    elif c == 'vibrar':
+        res = cmd('vibrar', {'ms': num(r, 0, 500)})
+    elif c == 'linterna':
+        res = cmd('linterna', {'on': (r or ['on'])[0] in ('on', 'si', 'sí', '1', 'encender')})
+    elif c == 'volumen':
+        res = cmd('volumen', {'nivel': num(r, 0, 50), 'tipo': r[1] if len(r) > 1 else 'musica'})
+    elif c == 'portapapeles':
+        res = cmd('portapapeles', {'texto': ' '.join(r)})
+    elif c == 'despertar':
+        res = cmd('despertar')
+    elif c == 'shell':
+        res = cmd('shell', {'comando': ' '.join(r)}, timeout=120)
+    else:
+        sys.exit(f'No conozco «{c}». Mira `movil ayuda` (o usa `movil raw {c} \'{{...}}\'`).')
+    out(res)
+
+
+def out(res):
+    if not isinstance(res, dict):
+        print(res); return
+    if res.get('ok') is False:
+        print('ERROR: ' + str(res.get('error') or 'desconocido'), file=sys.stderr); sys.exit(1)
+    d = res.get('data', res)
+    if isinstance(d, dict) and d.get('tipo') == 'captura' and d.get('ruta'):
+        print(f"Captura guardada en {d['ruta']} ({d.get('ancho')}x{d.get('alto')}). Ábrela con tu herramienta de leer imágenes para verla."
+              f" Las coordenadas para tocar son las de esta imagen.")
+        if d.get('app'): print('App en primer plano:', d['app'])
+        return
+    if isinstance(d, dict) and isinstance(d.get('texto'), str) and len(d) <= 3:
+        print(d['texto']); return
+    print(json.dumps(d, ensure_ascii=False, indent=1))
+
+
+if __name__ == '__main__':
+    main()

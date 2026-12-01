@@ -1,0 +1,27 @@
+# Plantilla de servicio systemd. server/deploy.sh sustituye «jarvis» y «/home/jarvis» por el usuario y la carpeta
+# personal del servidor; si lo instalas a mano, cámbialos tú.
+[Unit]
+Description=Jarvis Chats (backend)
+After=network-online.target docker.service
+Wants=network-online.target
+# si JC_HOST es una interfaz que tarda en aparecer (p. ej. docker0): reintentar sin límite
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=jarvis
+Group=jarvis
+WorkingDirectory=/home/jarvis/jarvis-chats/server
+EnvironmentFile=/home/jarvis/.config/jarvis-chats/env
+Environment=HOME=/home/jarvis
+Environment=NODE_ENV=production
+Environment=PATH=/home/jarvis/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning --experimental-strip-types --import ./src/register.mjs src/main.ts
+# Los chats viven en tmux (socket -L jarvis-chats): al reiniciar solo se mata el proceso principal.
+KillMode=process
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

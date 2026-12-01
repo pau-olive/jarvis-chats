@@ -1,0 +1,42 @@
+/* ============ Grupos: Personal / Trabajo ============ */
+:root { --g-personal: var(--ok); --g-trabajo: var(--info); }
+
+.gdot { width: 7px; height: 7px; border-radius: 50%; flex: none; display: inline-block; }
+.gdot--personal { background: var(--g-personal); }
+.gdot--trabajo { background: var(--g-trabajo); }
+
+/* selector segmentado */
+.gseg {
+  position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr);
+  margin: 0 14px 8px; padding: 3px; height: 38px; border-radius: 11px; background: var(--hover);
+  isolation: isolate;
+}
+.gseg-pill {
+  position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px;
+  width: calc((100% - 6px) / var(--n));
+  transform: translateX(calc(100% * var(--i)));
+  border-radius: 8.5px; background: var(--bg-elev); box-shadow: var(--shadow-sm);
+  transition: transform 0.28s var(--ease);
+}
+.side .gseg-pill { background: var(--bg-elev); }
+.gseg-it {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 0;
+  font-size: 14px; font-weight: 520; color: var(--muted); border-radius: 8.5px;
+  transition: color 0.15s;
+}
+.gseg-it.is-on { color: var(--text); font-weight: 580; }
+.gseg-it:not(.is-on) .gdot { opacity: 0.55; }
+@media (hover: hover) { .gseg-it:not(.is-on):hover { color: var(--text-2); } }
+.gseg-it:focus-visible { outline: 2px solid var(--accent-line); outline-offset: -2px; }
+.gseg--sm { margin: 0; height: 34px; width: 216px; }
+.gseg--sm .gseg-it { font-size: 13.5px; }
+
+/* marca en la fila */
+.row-grp { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.row-grp .gdot { width: 6px; height: 6px; }
+
+/* chat nuevo: elegir grupo */
+.nc-grupo { display: flex; justify-content: center; margin-top: 4px; }
+
+/* cabecera del chat: grupo junto al agente */
+.chat-sub .row-grp { margin-left: 2px; }

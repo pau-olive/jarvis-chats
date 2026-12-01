@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Jarvis Control: icono en azul para no confundirla con Jarvis (naranja) -->
+<resources>
+    <color name="ic_launcher_background">#2F5D8A</color>
+    <color name="jarvis_black">#000000</color>
+    <color name="jarvis_orange">#C4673F</color>
+</resources>
